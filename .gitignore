@@ -1,0 +1,5 @@
+__pycache__/
+.venv/
+.pytest_cache/
+runs/*/checkpoints/*
+!runs/main_s0/checkpoints/step_040000.pt
