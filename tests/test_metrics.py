@@ -46,3 +46,4 @@ def test_summarise(tmp_path):
     assert s["memorisation_step"] == 100 and s["test_acc_at_memorisation"] == 0.05
     assert s["grokking_step"] == 300 and s["grokking_minus_memorisation"] == 200
     assert s["completed"] and s["step_of_max_test_loss"] == 100
+    assert s["max_test_acc"] == 0.999 and s["step_of_max_test_acc"] == 300

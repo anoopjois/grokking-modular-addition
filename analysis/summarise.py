@@ -4,7 +4,7 @@
     python -m analysis.summarise runs/main_s0 runs/wd1_s* runs/wd0_s* --aggregate results/sweep_summary.json
 
 Aggregation groups runs by weight decay. For each group it reports n, median, min and max of
-memorisation_step, grokking_step, test_acc_at_memorisation and final_test_acc. Runs where a step
+memorisation_step, grokking_step, test_acc_at_memorisation, final_test_acc and max_test_acc. Runs where a step
 was never reached (None) are counted in n_missing and left out of the statistics. All runs in a group
 must share every training hyperparameter except seed, name, ckpt_every and num_threads.
 """
@@ -16,7 +16,7 @@ import numpy as np
 
 from metrics import summarise
 
-AGG_FIELDS = ["memorisation_step", "grokking_step", "test_acc_at_memorisation", "final_test_acc"]
+AGG_FIELDS = ["memorisation_step", "grokking_step", "test_acc_at_memorisation", "final_test_acc", "max_test_acc"]
 MUST_MATCH = ["p", "frac_train", "d_model", "n_heads", "d_head", "d_mlp", "lr", "wd", "beta1", "beta2",
               "warmup_steps", "n_steps", "log_every"]
 

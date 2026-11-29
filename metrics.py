@@ -57,6 +57,8 @@ def summarise(run_dir):
         "grokking_minus_memorisation": grok - mem if grok is not None and mem is not None else None,
         "final_train_acc": float(m["train_acc"][-1]),
         "final_test_acc": float(m["test_acc"][-1]),
+        "max_test_acc": float(m["test_acc"].max()),
+        "step_of_max_test_acc": int(steps[m["test_acc"].argmax()]),
         "final_train_loss": float(m["train_loss"][-1]),
         "final_test_loss": float(m["test_loss"][-1]),
         "final_param_norm": float(m["param_norm"][-1]),
