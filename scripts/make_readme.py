@@ -234,7 +234,34 @@ def main():
       f", against {acc(min(others))}–{acc(max(others))} for the other weight-decay-{cfg['wd']} seeds. It also "
       f"groks earliest ({step(summ[[n for n in s1 if n in g1['runs']][0]]['grokking_step'])}). Weight decay "
       f"barely matters by step {step(g1['memorisation_step']['max'])}, so this probably comes from the seed's "
-      f"data split or initialisation. The seed sets both, and they have not been separated.\n")
+      f"data split or initialisation. The seed sets both, and they have not been separated.")
+    # 4. shared key frequencies differ in how much the model needs them (all numbers from ablate_freq/fourier json)
+    shared_abl = [a for a in abl["ablations"] if a["kind"] == "shared_key"]
+    weak = max(shared_abl, key=lambda a: a["test_acc"])                 # removal hurts least
+    kw = weak["freqs"][0]
+    rest = sorted((a for a in shared_abl if a is not weak), key=lambda a: -a["test_acc"])
+    second, harsh = rest[0], rest[1:]
+    k2 = second["freqs"][0]
+    harsh_ks = ", ".join(str(a["freqs"][0]) for a in harsh)
+    npk = {int(k): v for k, v in N["neurons_per_key_freq"].items()}
+    others_n = [v for k, v in npk.items() if k != kw]
+    share = {k: ne[k - 1] / ne.sum() for k in keys}
+    smallest_share = min(share, key=share.get) == kw
+    fewest = min(npk, key=npk.get) == kw
+    w(f"4. **The shared key frequencies are not equally necessary.** Removing a single shared key frequency from "
+      f"W_E at step {abl['step']:,} leaves test accuracy at {acc(weak['test_acc'])} for k = {kw}, "
+      f"{acc(second['test_acc'])} for k = {k2}, and {acc(min(a['test_acc'] for a in harsh))}–"
+      f"{acc(max(a['test_acc'] for a in harsh))} for k = {harsh_ks}. W_E norm does not explain this: k = {kw} and "
+      f"k = {k2} have W_E norms {E['freq_norm'][kw - 1]:.2f} and {E['freq_norm'][k2 - 1]:.2f}. It lines up with the "
+      f"neurons: k = {kw} has {'the fewest' if fewest else ''} neurons ({npk[kw]}, against "
+      f"{min(others_n)}–{max(others_n)} for the others) and {'the smallest' if smallest_share else 'a'} share of "
+      f"neuron variance ({share[kw]:.1%}). That is a correlation in one seed, not an explanation. Caveats: this "
+      f"is seed {cfg['seed']} only, it ablates W_E only, and why it happens is untested. The obvious explanation, "
+      f"that the other {len(keys) - 1} frequencies suffice, does not work as stated: {len(keys) - 1} ideal cosine "
+      f"terms always peak uniquely at the right answer. The large drops for the other frequencies must therefore come "
+      f"from how the real weights deviate from that ideal, which has not been examined. This also does not show "
+      f"that k = {kw} is unimportant: removing it still raises test loss from {sci(base['test_loss'])} to "
+      f"{sci(weak['test_loss'])} (about {weak['test_loss'] / base['test_loss']:,.0f}×).\n")
 
     # ---------------- limitations ----------------
     threads = {}
