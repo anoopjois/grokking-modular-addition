@@ -46,6 +46,7 @@ def summarise(run_dir):
         "name": cfg["name"],
         "seed": cfg["seed"],
         "data_seed": cfg["resolved_data_seed"],
+        "wd": cfg["wd"],
         "threshold": THRESHOLD,
         "log_every": cfg["log_every"],
         "final_step": int(steps[-1]),

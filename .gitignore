@@ -3,3 +3,4 @@ __pycache__/
 .pytest_cache/
 runs/*/checkpoints/*
 !runs/main_s0/checkpoints/step_040000.pt
+logs/

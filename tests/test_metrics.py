@@ -37,7 +37,7 @@ def test_grokking_from_start():
 
 def test_summarise(tmp_path):
     (tmp_path / "config.json").write_text(json.dumps(
-        {"name": "t", "seed": 0, "resolved_data_seed": 0, "log_every": 100, "n_steps": 300}))
+        {"name": "t", "seed": 0, "resolved_data_seed": 0, "wd": 1.0, "log_every": 100, "n_steps": 300}))
     (tmp_path / "metrics.csv").write_text(
         "step,train_loss,test_loss,train_acc,test_acc,param_norm,lr\n"
         "0,4.7,4.7,0.01,0.01,42,0\n100,0.1,9,0.995,0.05,50,0.001\n"

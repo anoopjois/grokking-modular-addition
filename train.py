@@ -39,6 +39,7 @@ class Config:
     log_every: int = 100
     ckpt_every: int = 500
     device: str = "auto"  # auto -> cuda if available else cpu (MPS has no float64)
+    num_threads: int = 0  # >0: torch.set_num_threads(n) (also set OMP_NUM_THREADS); 0 = torch default
     runs_dir: str = "runs"
     overwrite: bool = False
 
@@ -74,6 +75,8 @@ def param_norm(model):
 def train(cfg: Config) -> Path:
     device = cfg.device if cfg.device != "auto" else ("cuda" if torch.cuda.is_available() else "cpu")
     torch.use_deterministic_algorithms(True)
+    if cfg.num_threads > 0:
+        torch.set_num_threads(cfg.num_threads)
     run_dir = Path(cfg.runs_dir) / cfg.name
     if run_dir.exists() and not cfg.overwrite:
         raise FileExistsError(f"{run_dir} exists; pass --overwrite to replace it")
@@ -94,7 +97,7 @@ def train(cfg: Config) -> Path:
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lr_lambda)
 
     meta = dataclasses.asdict(cfg) | {
-        "resolved_device": device, "resolved_data_seed": data_seed, "torch_version": torch.__version__,
+        "resolved_device": device, "resolved_data_seed": data_seed, "torch_version": torch.__version__, "torch_num_threads": torch.get_num_threads(),
         "git_commit": git_commit(), "n_train": len(train_idx), "n_test": len(test_idx),
         "n_params": sum(p.numel() for p in model.parameters()),
     }
