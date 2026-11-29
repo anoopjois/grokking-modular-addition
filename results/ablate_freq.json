@@ -1,0 +1,103 @@
+{
+  "run": "main_s0",
+  "step": 40000,
+  "shared_key_freqs": [
+    3,
+    5,
+    23,
+    36,
+    42
+  ],
+  "embed_only_key_freqs": [
+    6
+  ],
+  "control_freq": 46,
+  "ablations": [
+    {
+      "kind": "baseline",
+      "freqs": [],
+      "w_e_norm": null,
+      "train_loss": 1.0131285054013821e-07,
+      "train_acc": 1.0,
+      "test_loss": 1.5926894998624717e-06,
+      "test_acc": 1.0
+    },
+    {
+      "kind": "shared_key",
+      "freqs": [
+        3
+      ],
+      "w_e_norm": 4.937021973849133,
+      "train_loss": 0.5480613809844126,
+      "train_acc": 0.8109660574412533,
+      "test_loss": 0.576205654007845,
+      "test_acc": 0.8029980982212775
+    },
+    {
+      "kind": "shared_key",
+      "freqs": [
+        5
+      ],
+      "w_e_norm": 5.733891039510592,
+      "train_loss": 5.655116688225704,
+      "train_acc": 0.4676240208877285,
+      "test_loss": 5.785834089736759,
+      "test_acc": 0.4567625013983667
+    },
+    {
+      "kind": "shared_key",
+      "freqs": [
+        23
+      ],
+      "w_e_norm": 5.838803547987083,
+      "train_loss": 4.245306433733353,
+      "train_acc": 0.4744125326370757,
+      "test_loss": 4.425404531487094,
+      "test_acc": 0.4636984002684864
+    },
+    {
+      "kind": "shared_key",
+      "freqs": [
+        36
+      ],
+      "w_e_norm": 4.9988927284453615,
+      "train_loss": 0.0014514350297184146,
+      "train_acc": 1.0,
+      "test_loss": 0.0036201483850536904,
+      "test_acc": 0.9994406533169258
+    },
+    {
+      "kind": "shared_key",
+      "freqs": [
+        42
+      ],
+      "w_e_norm": 5.841318330860877,
+      "train_loss": 5.444697826903806,
+      "train_acc": 0.4336814621409922,
+      "test_loss": 5.606330639264779,
+      "test_acc": 0.4251034791363687
+    },
+    {
+      "kind": "embed_only_key",
+      "freqs": [
+        6
+      ],
+      "w_e_norm": 2.153209943950219,
+      "train_loss": 1.2848119072387995e-05,
+      "train_acc": 1.0,
+      "test_loss": 5.6352015733479486e-05,
+      "test_acc": 1.0
+    },
+    {
+      "kind": "control_non_key",
+      "freqs": [
+        46
+      ],
+      "w_e_norm": 0.4867436742651982,
+      "train_loss": 1.289062643353267e-07,
+      "train_acc": 1.0,
+      "test_loss": 2.0730456609670824e-06,
+      "test_acc": 1.0
+    }
+  ]
+}

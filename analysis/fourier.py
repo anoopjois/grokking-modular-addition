@@ -4,7 +4,7 @@ Usage:
     python -m analysis.fourier runs/main_s0                 # latest checkpoint, writes results/
     python -m analysis.fourier runs/main_s0 --step 40000 --out_dir results
 
-Outputs (in --out_dir): fourier.json, fourier_embed_unembed.png, fourier_neuron_fve.png, fourier_gini.png
+Outputs (in --out_dir): fourier.json, fourier_spectra.png, fourier_neuron_fve.png, fourier_gini.png
 
 Conventions
 -----------
@@ -198,7 +198,7 @@ def analyse(run_dir, step, out_dir):
         "gini_trajectory": gini_traj,
     }
     (out_dir / "fourier.json").write_text(json.dumps(result, indent=2) + "\n")
-    plot_norms(result, out_dir / "fourier_embed_unembed.png")
+    plot_norms(result, out_dir / "fourier_spectra.png")
     plot_fve(result, out_dir / "fourier_neuron_fve.png")
     plot_gini(result, out_dir / "fourier_gini.png")
     return result
@@ -234,14 +234,20 @@ def _bars(ax, norms, keys, title):
 
 
 def plot_norms(r, out):
-    fig, axes = plt.subplots(2, 1, figsize=(10, 6.5), sharex=True, facecolor=SURFACE)
+    """Three spectra: W_E and W_U per-frequency norms, and the MLP neurons' aggregate energy share."""
+    fig, axes = plt.subplots(3, 1, figsize=(10, 9), sharex=True, facecolor=SURFACE)
     for ax, key, name in ((axes[0], "embed", "W_E"), (axes[1], "unembed", "W_U")):
         c = r[key]
         _bars(ax, c["freq_norm"], c["key_freqs"],
               f"{name}: key freqs {c['key_freqs']} carry {100 * c['key_energy_fraction']:.1f}% of energy "
               f"(gap ratio {c['gap_ratio']:.2f})")
-    axes[1].set_xlabel("frequency k", color=INK2)
-    fig.suptitle(f"{r['run']} step {r['step']:,}: per-frequency norms (blue = key)",
+    n = r["neurons"]
+    e = np.array(n["aggregate_freq_energy"])
+    _bars(axes[2], (100 * e / e.sum()).tolist(), n["key_freqs"],
+          f"MLP neurons at '=': key freqs {n['key_freqs']} (gap ratio {n['gap_ratio']:.2f})")
+    axes[2].set_ylabel("% of neuron variance", color=INK2)
+    axes[2].set_xlabel("frequency k", color=INK2)
+    fig.suptitle(f"{r['run']} step {r['step']:,}: Fourier spectra (blue = key)",
                  color=INK, fontsize=12, x=0.07, ha="left")
     fig.tight_layout()
     fig.savefig(out, dpi=150, facecolor=SURFACE)
