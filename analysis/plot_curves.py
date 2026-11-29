@@ -44,7 +44,11 @@ def plot(run_dir):
         ax_loss.plot(x, m[f"{key}_loss"], color=c, lw=2, label=lab)
         end_label(ax_loss, x, m[f"{key}_loss"], lab, c)
         ax_acc.plot(x, m[f"{key}_acc"], color=c, lw=2, label=lab)
-        end_label(ax_acc, x, m[f"{key}_acc"], lab, c)
+    if abs(m["train_acc"][-1] - m["test_acc"][-1]) < 0.05:  # ends coincide: one shared label
+        end_label(ax_acc, x, m["test_acc"], "train, test", TEST)
+    else:
+        end_label(ax_acc, x, m["train_acc"], "train", TRAIN)
+        end_label(ax_acc, x, m["test_acc"], "test", TEST)
     ax_loss.set_yscale("log")
     ax_loss.set_ylabel("cross-entropy (float64)", color=INK2)
     ax_acc.set_ylabel("accuracy", color=INK2)
