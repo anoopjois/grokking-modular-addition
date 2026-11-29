@@ -11,7 +11,12 @@ Definitions
 * For each key frequency k, d_k[a, b, c] = cos(2 pi k (a + b - c) / p). These directions are mutually
   orthogonal over the full (a, b, c) grid. Projections are taken over the full grid; losses are then
   evaluated on the TRAINING set only.
-* restricted logits = sum_k proj_{d_k}(L);  excluded logits = L - sum_k proj_{d_k}(L).
+* GLOBAL projection (as in Nanda et al.): one scalar coefficient per key frequency,
+  coeff_k = <L, d_k> / <d_k, d_k>, with the inner product summed over all p^3 (a, b, c) entries.
+  It is NOT a separate projection per (a, b) pair.
+  restricted logits = sum_k coeff_k d_k;  excluded logits = L - restricted logits.
+* restricted loss is evaluated on the training set (used by the departure rules) and also on the test
+  set. Because the coefficients are global, the two should be about equal.
 * Key frequencies (default): the intersection of the embed, unembed and neuron key sets in
   fourier.json, so only frequencies that all three components agree on are used. The same set is
   used at every checkpoint.
@@ -65,8 +70,9 @@ def key_freq_directions(p, keys):
 
 
 def split_logits(L, D):
-    """L: [p*p, p] float64. Returns (restricted, excluded) logits via projection onto the directions D."""
-    coeff = torch.einsum("knc,nc->k", D, L) / (D ** 2).sum(dim=(1, 2))
+    """L: [p*p, p] float64, D: [K, p*p, p]. Global projection: one coefficient per direction (shape [K]),
+    fitted over the whole (a, b, c) grid. Returns (restricted, excluded) logits."""
+    coeff = torch.einsum("knc,nc->k", D, L) / (D ** 2).sum(dim=(1, 2))  # [K]
     restricted = torch.einsum("k,knc->nc", coeff, D)
     return restricted, L - restricted
 
@@ -81,7 +87,7 @@ def progress_measures(run_dir, keys):
     cfg = json.loads((run_dir / "config.json").read_text())
     p = cfg["p"]
     tokens, labels = make_dataset(p)
-    train_idx, _ = make_split(p, cfg["frac_train"], cfg["resolved_data_seed"])
+    train_idx, test_idx = make_split(p, cfg["frac_train"], cfg["resolved_data_seed"])
     D = key_freq_directions(p, keys)
     rng = np.random.default_rng(CONTROL_SEED)
     others = [k for k in range(1, (p - 1) // 2 + 1) if k not in keys]
@@ -90,6 +96,7 @@ def progress_measures(run_dir, keys):
     model = Transformer(p, cfg["d_model"], cfg["n_heads"], cfg["d_head"], cfg["d_mlp"]).eval()
     csv = read_metrics(run_dir / "metrics.csv")
     csv_train_loss = dict(zip(csv["step"].tolist(), csv["train_loss"].tolist()))
+    csv_test_loss = dict(zip(csv["step"].tolist(), csv["test_loss"].tolist()))
 
     rows = []
     for s in available_steps(run_dir):
@@ -99,8 +106,12 @@ def progress_measures(run_dir, keys):
         y = labels[train_idx]
         row = {"step": s, "train_loss": ce(L[train_idx], y),
                "restricted_loss": ce(restricted[train_idx], y), "excluded_loss": ce(excluded[train_idx], y)}
+        yt = labels[test_idx]
+        row["test_loss"] = ce(L[test_idx], yt)
+        row["restricted_loss_test"] = ce(restricted[test_idx], yt)
         if s in csv_train_loss:  # same float32 forward as training -> must reproduce metrics.csv
             assert math.isclose(row["train_loss"], csv_train_loss[s], rel_tol=1e-6), (s, row, csv_train_loss[s])
+            assert math.isclose(row["test_loss"], csv_test_loss[s], rel_tol=1e-6), (s, row, csv_test_loss[s])
         row["control_excluded_losses"] = [ce(split_logits(L, Dc)[1][train_idx], y) for Dc in control_D]
         rows.append(row)
     return rows, csv, p, control_sets
@@ -175,6 +186,42 @@ def plot(rows, csv, dep, keys, title, out):
     plt.close(fig)
 
 
+TABLE_STEPS = (500, 1000, 2000, 3000, 5000, 8000)
+
+
+def table(rows, csv, steps=TABLE_STEPS):
+    """Absolute values and ratios at the given checkpoints. Returns (header, list of row lists)."""
+    by_step = {r["step"]: r for r in rows}
+    acc = dict(zip(csv["step"].tolist(), csv["test_acc"].tolist()))
+    header = ["step", "train_loss", "test_loss", "test_acc", "excluded_loss_train", "restricted_loss_train",
+              "restricted_loss_test", "excluded/train", "control_excluded/train (worst)"]
+    out = []
+    for st in steps:
+        r = by_step.get(st)
+        if r is None:
+            continue
+        out.append([st, r["train_loss"], r["test_loss"], acc.get(st), r["excluded_loss"], r["restricted_loss"],
+                    r["restricted_loss_test"], r["excluded_loss"] / r["train_loss"],
+                    max(r["control_excluded_losses"]) / r["train_loss"]])
+    return header, out
+
+
+def write_table(header, rows, out_dir):
+    import csv as csvmod
+    with open(out_dir / "progress_table.csv", "w", newline="") as f:
+        w = csvmod.writer(f)
+        w.writerow(header)
+        w.writerows(rows)
+    fmt = lambda v: "–" if v is None else (f"{v:,}" if isinstance(v, int) else f"{v:.3g}")
+    md = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    md += ["| " + " | ".join(fmt(v) for v in row) + " |" for row in rows]
+    md.append("")
+    md.append("Losses are float64 cross-entropy. Excluded and restricted use one global coefficient per key "
+              "frequency. Generated by `analysis/progress.py`.")
+    (out_dir / "progress_table.md").write_text("\n".join(md) + "\n")
+    return "\n".join(md)
+
+
 def keys_from_fourier(path):
     r = json.loads(Path(path).read_text())
     return r["key_freq_agreement"]["intersection"], r["step"]
@@ -204,5 +251,6 @@ if __name__ == "__main__":
               "departures": dep, "checkpoints": rows}
     (out_dir / "progress.json").write_text(json.dumps(result, indent=2) + "\n")
     plot(rows, csv, dep, keys, name, out_dir / "progress_measures.png")
+    print(write_table(*table(rows, csv), out_dir))
     print(f"key freqs {keys} ({source}); {len(rows)} checkpoints up to step {rows[-1]['step']}")
     print(json.dumps(dep, indent=2))

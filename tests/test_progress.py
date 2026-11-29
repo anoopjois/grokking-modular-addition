@@ -25,6 +25,18 @@ def test_split_logits_recovers_planted_components():
     assert torch.allclose(excluded, 3.0 * other, atol=1e-9)
 
 
+def test_projection_is_global_not_per_pair():
+    # amplitude of d_3 varies across (a, b) rows; a global fit returns the mean amplitude everywhere,
+    # whereas a per-(a, b) projection would reproduce L exactly.
+    D = key_freq_directions(P, [3])
+    amp = torch.linspace(0.0, 2.0, P * P, dtype=torch.float64)[:, None]
+    L = amp * D[0]
+    restricted, excluded = split_logits(L, D)
+    expected_coeff = (L * D[0]).sum() / (D[0] ** 2).sum()
+    assert torch.allclose(restricted, expected_coeff * D[0], atol=1e-9)
+    assert not torch.allclose(restricted, L, atol=1e-3)
+
+
 def test_departures_rules():
     # control excluded loss sits at 1.2x train loss throughout
     rows = [{"step": s, "train_loss": 1e-3, "excluded_loss": ex, "restricted_loss": rs,
