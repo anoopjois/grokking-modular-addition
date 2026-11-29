@@ -50,3 +50,19 @@ def test_neuron_fve_single_frequency():
 def test_gini_extremes():
     assert abs(gini(np.ones(56))) < 1e-12
     assert abs(gini(np.eye(56)[0]) - 55 / 56) < 1e-12
+
+
+def test_ablate_bias_forward_matches_model_and_overrides():
+    from analysis.ablate_bias import forward
+    from data import make_dataset
+    from model import Transformer
+    torch.manual_seed(0)
+    m = Transformer().double().eval()
+    tok, _ = make_dataset(P)
+    tok = tok[:50]
+    logits, hidden = forward(m, tok)
+    assert torch.allclose(logits, m(tok)[:, -1])
+    idx = torch.tensor([0, 5])
+    vals = torch.full((50, 2), 3.0, dtype=torch.float64)
+    _, h2 = forward(m, tok, idx, vals)
+    assert torch.equal(h2[:, idx], vals) and torch.equal(h2[:, 1], hidden[:, 1])

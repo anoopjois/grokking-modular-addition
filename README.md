@@ -106,7 +106,18 @@ The observations below come from the analyses above. Their explanations have **n
 1. **k = 6 appears only in W_E.** Its W_E norm is 2.15. The weakest shared key frequency has 4.94, and the largest non-key frequency has 0.49. In W_U it ranks 8 with norm 0.28, and it carries 0.21% of neuron variance. Removing it from W_E raises test loss from 1.6e-6 to 5.6e-5, with test accuracy 1.000. Removing the control frequency k = 46 gives 2.1e-6. So k = 6 contributes a little but measurably. How it acts is untested; it may work through attention, since 6 is a multiple of key frequency k = 3.
 2. **Late loss spikes after grokking.** Rule: train_loss > 100 x median post-grokking train_loss; events merged within 500 steps. Spikes occur in wd1_s1 at steps 20,100, 27,900, 34,900, 38,800 (peak train loss 0.0213, min train acc 0.992, min test acc 0.992); wd1_s2 at steps 33,700 (peak train loss 0.00189, min train acc 1.000, min test acc 1.000). None in main_s0, wd1_s3, wd1_s4. The parameter norm jumps at the same points (see the overlay). Test accuracy never falls below 0.99, so no grokking_step moves, but the margin is thin. The spikes look like the "slingshot" instability, even with float64 cross-entropy. This is untested, and the dense checkpoints needed to study it were not kept.
 3. **Seed 1 already generalises partly at memorisation.** Its test_acc at memorisation is 0.177 (wd1_s1) and 0.178 (wd0_s1), against 0.010–0.041 for the other weight-decay-1.0 seeds. It also groks earliest (3,700). Weight decay barely matters by step 200, so this probably comes from the seed's data split or initialisation. The seed sets both, and they have not been separated.
-4. **The shared key frequencies are not equally necessary.** Removing a single shared key frequency from W_E at step 40,000 leaves test accuracy at 0.999 for k = 36, 0.803 for k = 3, and 0.425–0.464 for k = 23, 5, 42. W_E norm does not explain this: k = 36 and k = 3 have W_E norms 5.00 and 4.94. It lines up with the neurons: k = 36 has the fewest neurons (48, against 67–140 for the others) and the smallest share of neuron variance (13.9%). That is a correlation in one seed, not an explanation. Caveats: this is seed 0 only, it ablates W_E only, and why it happens is untested. The obvious explanation, that the other 4 frequencies suffice, does not work as stated: 4 ideal cosine terms always peak uniquely at the right answer. The large drops for the other frequencies must therefore come from how the real weights deviate from that ideal, which has not been examined. This also does not show that k = 36 is unimportant: removing it still raises test loss from 1.6e-6 to 0.00362 (about 2,273×).
+4. **The shared key frequencies are not equally necessary.** Removing a single shared key frequency from W_E at step 40,000 leaves test accuracy at 0.999 for k = 36, 0.803 for k = 3, and 0.425–0.464 for k = 23, 5, 42. W_E norm does not explain this: k = 36 and k = 3 have W_E norms 5.00 and 4.94. It lines up with the neurons: k = 36 has the fewest neurons (48, against 67–140 for the others) and the smallest share of neuron variance (13.9%). That is a correlation in one seed, not an explanation. Caveats: this is seed 0 only, it ablates W_E only, and why it happens is untested. The obvious explanation, that the other 4 frequencies suffice, does not work as stated: 4 ideal cosine terms always peak uniquely at the right answer. The large drops for the other frequencies must therefore come from how the real weights deviate from that ideal; observation 5 tests one such deviation. This also does not show that k = 36 is unimportant: removing it still raises test loss from 1.6e-6 to 0.00362 (about 2,273×).
+5. **Tested on seed 0: the drop comes mostly from a bias the ablation creates.** *Hypothesis:* removing k from W_E leaves the k-dominated neurons with a roughly input-independent activation. W_U turns that into a fixed bias over outputs c, which competes with the correct logit. *Test* (`analysis/ablate_bias.py`; rule fixed before running): for each shared key frequency, compare (i) removing k from W_E only, (ii) (i) plus replacing the k-dominated neurons' activations (best frequency k, FVE ≥ 85%) with their mean over all inputs in the unablated model, and (iii) removing k from both W_E and W_U. A variant *recovers* k if it closes ≥ 50% of the accuracy gap between (i) and the unablated model; frequencies with a gap below 0.01 are not scored.
+
+   | k | k-dominated neurons | activation variance under (i), relative to unablated | test acc (i) | test acc (ii) | test acc (iii) | gap closed (ii) / (iii) |
+   |---|---|---|---|---|---|---|
+   | 3 | 68 | 0.075 | 0.803 | 0.997 | 1.000 | 98% / 100% |
+   | 5 | 67 | 0.011 | 0.457 | 0.940 | 0.994 | 89% / 99% |
+   | 23 | 140 | 0.010 | 0.464 | 0.994 | 0.993 | 99% / 99% |
+   | 36 | 48 | 0.071 | 0.999 | 1.000 | 1.000 | n/a / n/a |
+   | 42 | 95 | 0.016 | 0.425 | 0.933 | 0.942 | 88% / 90% |
+
+   **Supported (one seed).** Variants (ii) or (iii) recover 4 of 4 frequencies with a gap (k = 3, 5, 23, 42). Mean-ablation closes 88%–99% of the gap, and removing k from W_U as well closes 90%–100%. The premise holds: under (i), the k-dominated neurons' activation variance falls to 1.0%–7.5% of its unablated value. So most of the accuracy lost when one frequency is removed from W_E comes from the bias that the now-constant neurons inject, not from the network needing that frequency. Once the bias is removed, the other 4 frequencies are nearly enough, as the ideal-cosine argument in observation 4 suggests. This does not explain why k = 36 creates no comparable damage in (i). Its neurons also lose most of their variance, so the size or direction of the bias it produces is the open question. Limits: seed 0 only, one checkpoint (step 40,000), and the mean-ablation and W_U removal are themselves interventions.
 
 ## Limitations
 
@@ -130,11 +141,12 @@ for d in "${RUNS[@]}"; do .venv/bin/python -m analysis.plot_curves "$d"; done
 .venv/bin/python -m analysis.fourier runs/main_s0 --step 40000
 .venv/bin/python -m analysis.progress runs/main_s0
 .venv/bin/python -m analysis.ablate_freq runs/main_s0 --step 40000
+.venv/bin/python -m analysis.ablate_bias runs/main_s0 --step 40000
 .venv/bin/python -m analysis.spikes "${RUNS[@]}"
 .venv/bin/python scripts/make_readme.py
 ```
 
-Only `runs/main_s0/checkpoints/step_040000.pt` is committed. It is enough to rerun `fourier` and `ablate_freq`. `progress` and the Gini trajectory need the full checkpoint series, which comes from retraining.
+Only `runs/main_s0/checkpoints/step_040000.pt` is committed. It is enough to rerun `fourier`, `ablate_freq` and `ablate_bias`. `progress` and the Gini trajectory need the full checkpoint series, which comes from retraining.
 
 ## References
 

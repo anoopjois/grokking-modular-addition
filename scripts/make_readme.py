@@ -53,6 +53,7 @@ def main():
     four = load("results/fourier.json")
     prog = load("results/progress.json")
     abl = load("results/ablate_freq.json")
+    hyp = load("results/ablate_bias.json")
     spk = load("results/spikes.json")
     g1, g0 = sweep["groups"]["1.0"], sweep["groups"]["0.0"]
     summ = {n: load(f"runs/{n}/summary.json") for n in g1["runs"] + g0["runs"]}
@@ -259,9 +260,52 @@ def main():
       f"is seed {cfg['seed']} only, it ablates W_E only, and why it happens is untested. The obvious explanation, "
       f"that the other {len(keys) - 1} frequencies suffice, does not work as stated: {len(keys) - 1} ideal cosine "
       f"terms always peak uniquely at the right answer. The large drops for the other frequencies must therefore come "
-      f"from how the real weights deviate from that ideal, which has not been examined. This also does not show "
+      f"from how the real weights deviate from that ideal; observation 5 tests one such deviation. This also does not show "
       f"that k = {kw} is unimportant: removing it still raises test loss from {sci(base['test_loss'])} to "
-      f"{sci(weak['test_loss'])} (about {weak['test_loss'] / base['test_loss']:,.0f}×).\n")
+      f"{sci(weak['test_loss'])} (about {weak['test_loss'] / base['test_loss']:,.0f}×).")
+    # 5. tested hypothesis for the asymmetry (results/ablate_bias.json)
+    pk = hyp["per_key"]
+    gapk = [r for r in pk if r["k"] in hyp["keys_with_gap"]]
+    nogap = [r["k"] for r in pk if r["k"] not in hyp["keys_with_gap"]]
+    rng = lambda xs, f: f"{f(min(xs))}–{f(max(xs))}"
+    pct = lambda v: f"{v:.0%}"
+    vr = [r["premise_var_ratio"] for r in pk]
+    ii_c = [r["ii_we_plus_mean_ablate"]["gap_closed"] for r in gapk]
+    iii_c = [r["iii_we_and_wu"]["gap_closed"] for r in gapk]
+    w(f"5. **Tested on seed {cfg['seed']}: the drop comes mostly from a bias the ablation creates.** "
+      f"*Hypothesis:* removing k from W_E leaves the k-dominated neurons with a roughly input-independent "
+      f"activation. W_U turns that into a fixed bias over outputs c, which competes with the correct logit. "
+      f"*Test* (`analysis/ablate_bias.py`; rule fixed before running): for each shared key frequency, compare "
+      f"(i) removing k from W_E only, (ii) (i) plus replacing the k-dominated neurons' activations (best "
+      f"frequency k, FVE ≥ {hyp['fve_threshold']:.0%}) with their mean over all inputs in the unablated model, "
+      f"and (iii) removing k from both W_E and W_U. A variant *recovers* k if it closes ≥ "
+      f"{hyp['recover_frac']:.0%} of the accuracy gap between (i) and the unablated model; frequencies with a "
+      f"gap below {hyp['min_gap']} are not scored.\n")
+    w("   | k | k-dominated neurons | activation variance under (i), relative to unablated | test acc (i) | "
+      "test acc (ii) | test acc (iii) | gap closed (ii) / (iii) |")
+    w("   |---|---|---|---|---|---|---|")
+    for r in pk:
+        gc = lambda v: "n/a" if r[v]["gap_closed"] is None else pct(r[v]["gap_closed"])
+        w(f"   | {r['k']} | {r['n_dominated_neurons']} | {r['premise_var_ratio']:.3f} | "
+          f"{acc(r['i_we_only']['test_acc'])} | {acc(r['ii_we_plus_mean_ablate']['test_acc'])} | "
+          f"{acc(r['iii_we_and_wu']['test_acc'])} | {gc('ii_we_plus_mean_ablate')} / {gc('iii_we_and_wu')} |")
+    verdict_text = {
+        "supported": "**Supported (one seed).**",
+        "partially supported": "**Partially supported (one seed).**",
+        "not supported": "**Not supported.**",
+    }[hyp["verdict"]]
+    w(f"\n   {verdict_text} Variants (ii) or (iii) recover {len(hyp['keys_recovered'])} of "
+      f"{len(hyp['keys_with_gap'])} frequencies with a gap (k = {', '.join(map(str, hyp['keys_recovered'])) or 'none'}). "
+      f"Mean-ablation closes {rng(ii_c, pct)} of the gap, and removing k from W_U as well closes {rng(iii_c, pct)}. "
+      f"The premise holds: under (i), the k-dominated neurons' activation variance falls to {rng(vr, lambda v: f'{v:.1%}')} "
+      f"of its unablated value. So most of the accuracy lost when one frequency is removed from W_E comes from "
+      f"the bias that the now-constant neurons inject, not from the network needing that frequency. Once the "
+      f"bias is removed, the other {len(keys) - 1} frequencies are nearly enough, as the ideal-cosine argument in "
+      f"observation 4 suggests. " + (f"This does not explain why k = {', '.join(map(str, nogap))} creates no "
+      f"comparable damage in (i). Its neurons also lose most of their variance, so the size or direction of the "
+      f"bias it produces is the open question. " if nogap else "") +
+      f"Limits: seed {cfg['seed']} only, one checkpoint (step {hyp['step']:,}), and the mean-ablation and "
+      f"W_U removal are themselves interventions.\n")
 
     # ---------------- limitations ----------------
     threads = {}
@@ -296,11 +340,12 @@ def main():
       ".venv/bin/python -m analysis.fourier runs/main_s0 --step 40000\n"
       ".venv/bin/python -m analysis.progress runs/main_s0\n"
       ".venv/bin/python -m analysis.ablate_freq runs/main_s0 --step 40000\n"
+      ".venv/bin/python -m analysis.ablate_bias runs/main_s0 --step 40000\n"
       ".venv/bin/python -m analysis.spikes \"${RUNS[@]}\"\n"
       ".venv/bin/python scripts/make_readme.py\n"
       "```\n")
     w(f"Only `runs/{MAIN}/checkpoints/step_{cfg['n_steps']:06d}.pt` is committed. It is enough to rerun "
-      f"`fourier` and `ablate_freq`. `progress` and the Gini trajectory need the full checkpoint series, which "
+      f"`fourier`, `ablate_freq` and `ablate_bias`. `progress` and the Gini trajectory need the full checkpoint series, which "
       f"comes from retraining.\n")
 
     # ---------------- references ----------------
