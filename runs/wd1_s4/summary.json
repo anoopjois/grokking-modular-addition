@@ -1,0 +1,23 @@
+{
+  "name": "wd1_s4",
+  "seed": 4,
+  "data_seed": 4,
+  "wd": 1.0,
+  "threshold": 0.99,
+  "log_every": 100,
+  "final_step": 40000,
+  "completed": true,
+  "memorisation_step": 200,
+  "test_acc_at_memorisation": 0.014654883096543237,
+  "grokking_step": 6200,
+  "grokking_minus_memorisation": 6000,
+  "final_train_acc": 1.0,
+  "final_test_acc": 1.0,
+  "max_test_acc": 1.0,
+  "step_of_max_test_acc": 9400,
+  "final_train_loss": 9.847321393960556e-08,
+  "final_test_loss": 3.711378208409429e-05,
+  "final_param_norm": 30.159249399933557,
+  "max_test_loss": 24.905312420917806,
+  "step_of_max_test_loss": 1300
+}

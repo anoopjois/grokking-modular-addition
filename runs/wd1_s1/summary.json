@@ -1,0 +1,23 @@
+{
+  "name": "wd1_s1",
+  "seed": 1,
+  "data_seed": 1,
+  "wd": 1.0,
+  "threshold": 0.99,
+  "log_every": 100,
+  "final_step": 40000,
+  "completed": true,
+  "memorisation_step": 200,
+  "test_acc_at_memorisation": 0.17708915986128201,
+  "grokking_step": 3700,
+  "grokking_minus_memorisation": 3500,
+  "final_train_acc": 1.0,
+  "final_test_acc": 1.0,
+  "max_test_acc": 1.0,
+  "step_of_max_test_acc": 4000,
+  "final_train_loss": 2.7678171412997545e-07,
+  "final_test_loss": 8.052087418679841e-07,
+  "final_param_norm": 32.440408391204755,
+  "max_test_loss": 15.156804326612805,
+  "step_of_max_test_loss": 900
+}

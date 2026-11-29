@@ -13,6 +13,8 @@
   "grokking_minus_memorisation": 7400,
   "final_train_acc": 1.0,
   "final_test_acc": 1.0,
+  "max_test_acc": 1.0,
+  "step_of_max_test_acc": 8500,
   "final_train_loss": 1.0131285578242304e-07,
   "final_test_loss": 1.5926881083023523e-06,
   "final_param_norm": 31.052076257174583,

@@ -1,0 +1,23 @@
+{
+  "name": "wd1_s3",
+  "seed": 3,
+  "data_seed": 3,
+  "wd": 1.0,
+  "threshold": 0.99,
+  "log_every": 100,
+  "final_step": 40000,
+  "completed": true,
+  "memorisation_step": 200,
+  "test_acc_at_memorisation": 0.010068240295335049,
+  "grokking_step": 5900,
+  "grokking_minus_memorisation": 5700,
+  "final_train_acc": 1.0,
+  "final_test_acc": 1.0,
+  "max_test_acc": 1.0,
+  "step_of_max_test_acc": 6700,
+  "final_train_loss": 9.05868456692903e-08,
+  "final_test_loss": 1.7922992269217982e-07,
+  "final_param_norm": 29.68681124202802,
+  "max_test_loss": 21.59193672422943,
+  "step_of_max_test_loss": 1300
+}
