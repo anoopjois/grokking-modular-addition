@@ -1,0 +1,21 @@
+{
+  "name": "main_s0",
+  "seed": 0,
+  "data_seed": 0,
+  "wd": 1.0,
+  "threshold": 0.99,
+  "log_every": 100,
+  "final_step": 40000,
+  "completed": true,
+  "memorisation_step": 200,
+  "test_acc_at_memorisation": 0.041167915874258866,
+  "grokking_step": 7600,
+  "grokking_minus_memorisation": 7400,
+  "final_train_acc": 1.0,
+  "final_test_acc": 1.0,
+  "final_train_loss": 1.0131285578242304e-07,
+  "final_test_loss": 1.5926881083023523e-06,
+  "final_param_norm": 31.052076257174583,
+  "max_test_loss": 24.997984764243355,
+  "step_of_max_test_loss": 1400
+}
